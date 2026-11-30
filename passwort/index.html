@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Passwort zurücksetzen – TapStock</title>
+<style>
+  :root{--primary:#F59E0B;--bg:#0D0D0F;--card:#1A1A1E;--text:#FAFAFA;--muted:#9CA3AF;--err:#EF4444;--ok:#22C55E}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI",Roboto,sans-serif;
+  display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}
+  .card{background:var(--card);border-radius:16px;padding:28px;width:100%;max-width:420px}
+  h1{font-size:22px;margin:0 0 8px} p{color:var(--muted);line-height:1.5;margin:0 0 16px}
+  label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
+  input{width:100%;padding:14px;border-radius:12px;border:1px solid #3F3F46;background:#0D0D0F;color:var(--text);font-size:16px}
+  button{margin-top:20px;width:100%;padding:14px;border:0;border-radius:12px;background:var(--primary);color:#0D0D0F;font-size:17px;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.6;cursor:default} .msg{margin-top:16px;font-size:15px} .err{color:var(--err)} .ok{color:var(--ok)}
+  .brand{color:var(--primary)}
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Tap<span class="brand">Stock</span> · Neues Passwort</h1>
+  <p id="intro">Lege ein neues Passwort für dein TapStock-Konto fest.<br><small>Set a new password for your TapStock account.</small></p>
+  <form id="form" novalidate>
+    <label for="pw">Neues Passwort / New password</label>
+    <input id="pw" type="password" autocomplete="new-password" minlength="8" required>
+    <label for="pw2">Wiederholen / Repeat</label>
+    <input id="pw2" type="password" autocomplete="new-password" minlength="8" required>
+    <button id="btn" type="submit">Passwort speichern</button>
+  </form>
+  <div id="msg" class="msg" role="status"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+  // Öffentliche Werte (Projekt-URL + Publishable Key) – kein Geheimnis.
+  const SUPABASE_URL = 'https://zuuxtqsruywbgmaotfam.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_YWxIr-rF3OYxA9epl7dN6w_1gHcfhcd';
+  const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, detectSessionInUrl: false } });
+
+  const params = new URLSearchParams(location.search);
+  const tokenHash = params.get('token_hash');
+  const type = params.get('type');
+  const form = document.getElementById('form'), msg = document.getElementById('msg'), btn = document.getElementById('btn');
+  const show = (text, cls) => { msg.textContent = text; msg.className = 'msg ' + cls; };
+
+  if (!tokenHash || type !== 'recovery') {
+    form.hidden = true;
+    show('Dieser Link ist ungültig. Bitte fordere in der App über „Passwort vergessen“ einen neuen an. / This link is invalid.', 'err');
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pw = document.getElementById('pw').value, pw2 = document.getElementById('pw2').value;
+    if (pw.length < 8) return show('Bitte mindestens 8 Zeichen verwenden. / Use at least 8 characters.', 'err');
+    if (pw !== pw2) return show('Die Passwörter stimmen nicht überein. / Passwords do not match.', 'err');
+    btn.disabled = true; show('Einen Moment …', '');
+    // Token erst beim Absenden einlösen (Mail-Scanner, die Links vorab öffnen, verbrauchen ihn so nicht).
+    const { error: otpError } = await client.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+    if (otpError) { btn.disabled = false; return show('Der Link ist abgelaufen oder wurde schon benutzt. Bitte fordere einen neuen an. / Link expired.', 'err'); }
+    const { error } = await client.auth.updateUser({ password: pw });
+    if (error) { btn.disabled = false; return show('Speichern fehlgeschlagen: ' + error.message, 'err'); }
+    await client.auth.signOut();
+    form.hidden = true;
+    document.getElementById('intro').hidden = true;
+    show('Fertig! Dein Passwort wurde geändert. Du kannst dich jetzt in der App anmelden. / Done – log in with your new password in the app.', 'ok');
+  });
+</script>
+</body>
+</html>
