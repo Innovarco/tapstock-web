@@ -462,7 +462,9 @@
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
         const isAndroid = /Android/.test(navigator.userAgent);
         
-        if (isIOS) {
+        // Android-App ist noch nicht im Play Store (Stand 12/2026) – Play-Knopf bis zum Start ausblenden.
+        const ANDROID_LIVE = false;
+        if (isIOS || !ANDROID_LIVE) {
             document.getElementById('playStoreBtn').style.display = 'none';
         } else if (isAndroid) {
             document.getElementById('appStoreBtn').style.display = 'none';
